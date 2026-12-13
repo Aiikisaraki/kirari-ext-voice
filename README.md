@@ -2,6 +2,14 @@
 
 Kirari 语音扩展包：中文 VITS 语音合成（AISHELL3，174 音色），完全离线。
 
+## 验证安装
+
+安装包只带运行时与音色目录清单，音色库需单独安装。下载后可离线合成。源码自测在扩展仓库运行，先安装依赖。
+
+- `node --test` 验证空目录和安装行为。有本地 AISHELL3 模型时也会测试真实合成。
+- `node scripts/selftest.mjs --runtime-only` 只验证握手和音色枚举，不保证模型可用。
+- 将 voices.catalog.json 中 AISHELL3 压缩包的内层文件解压至 voices/aishell3/，确保 model.onnx、tokens.txt、lexicon.txt 和 speakers.txt 位于同一层。运行 `node scripts/selftest.mjs` 生成 selftest.wav。
+
 ## 快速开始
 
 | 环境 | 命令 |

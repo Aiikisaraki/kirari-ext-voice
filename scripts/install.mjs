@@ -58,7 +58,7 @@ function platformDir(platform, arch) {
   if (platform === "win32" && arch === "x64") return "sherpa-onnx-win-x64";
   if (platform === "linux" && arch === "x64") return "sherpa-onnx-linux-x64";
   if (platform === "linux" && arch === "arm64") return "sherpa-onnx-linux-arm64";
-  if (platform === "darwin") return arch === "arm64" ? "sherpa-onnx-osx-arm64" : "sherpa-onnx-osx-x64";
+  if (platform === "darwin") return arch === "arm64" ? "sherpa-onnx-darwin-arm64" : "sherpa-onnx-darwin-x64";
   return "sherpa-onnx-" + platform + "-" + arch;
 }
 
@@ -66,9 +66,8 @@ function platformDir(platform, arch) {
 function nodeModulesMatches(targetPlatform) {
   const dir = path.join(ROOT, "node_modules");
   if (!fs.existsSync(dir)) return false;
-  const hit = fs.readdirSync(dir).find((d) => d.startsWith("sherpa-onnx-"));
-  if (!hit) return false;
-  return hit === platformDir(targetPlatform, process.arch);
+  return ["sherpa-onnx-node", platformDir(targetPlatform, process.arch)]
+    .every(name => fs.existsSync(path.join(dir, name, "package.json")));
 }
 
 /** 准备依赖。container=true 时强制按 linux/x64 目标重装。 */
@@ -95,7 +94,7 @@ function prepareNodeModules(targetPlatform, forContainer) {
 function buildArchive() {
   const out = path.join(os.tmpdir(), "kirari-voice-pack-" + Date.now() + ".tar.gz");
   log("打包 -> " + out);
-  const r = spawnSync("tar", ["-czf", out, "manifest.json", "package.json", "bin", "node_modules"],
+  const r = spawnSync("tar", ["-czf", out, "manifest.json", "package.json", "voices.catalog.json", "bin", "node_modules"],
     { cwd: ROOT, stdio: "inherit", shell: true });
   if (r.status !== 0) die("打包失败");
   return out;
@@ -108,17 +107,17 @@ async function installLocal(extensionsRoot) {
   if (fs.existsSync(dest)) {
     const ok = await ask("目标已存在 " + dest + "，覆盖？[y/N] ");
     if (!ok) die("已取消");
-    fs.rmSync(dest, { recursive: true, force: true });
+    // 仅覆盖运行时文件，保留用户的 voices/ 和配置。
   }
   fs.mkdirSync(dest, { recursive: true });
   log("落位…");
-  for (const item of ["manifest.json", "package.json", "bin", "node_modules"]) {
+  for (const item of ["manifest.json", "package.json", "voices.catalog.json", "bin", "node_modules"]) {
     fs.cpSync(path.join(ROOT, item), path.join(dest, item), { recursive: true });
   }
   log("已安装到 " + dest);
   log("运行 selftest 验证…");
-  const r = spawnSync("node", ["scripts/selftest.mjs"], { cwd: ROOT, stdio: "inherit" });
-  if (r.status !== 0) console.warn("[install] selftest 未通过，看上面输出定位");
+  const r = spawnSync(process.execPath, ["scripts/selftest.mjs", "--runtime-only"], { env: { ...process.env, KIRARI_TEST_PACK: dest }, cwd: ROOT, stdio: "inherit" });
+  if (r.status !== 0) die("运行时自测未通过，请查看上方错误");
   console.log("");
   log("完成。重启 Kirari 后生效，设置里会出现「语音」页。");
 }

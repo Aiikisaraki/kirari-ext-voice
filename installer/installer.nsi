@@ -38,7 +38,7 @@ VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 Aki"
 
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "安装 Kirari 中文语音扩展"
-!define MUI_WELCOMEPAGE_TEXT "这个扩展包会让绮莉开口说话。$\r$\n$\r$\n内置 150 个中文音色，完全在本机运行：$\r$\n  · 不需要联网$\r$\n  · 不需要任何 API Key$\r$\n  · 不会把聊天内容发到任何服务器$\r$\n$\r$\n安装位置：$\r$\n  %USERPROFILE%\.kirari\extensions\${PACK_ID}$\r$\n$\r$\n装好后重启绮莉即可生效。"
+!define MUI_WELCOMEPAGE_TEXT "这个扩展包会让绮莉开口说话。$\r$\n$\r$\n音色库需另装（AISHELL3 提供 174 个音色），完全在本机运行：$\r$\n  · 不需要联网$\r$\n  · 不需要任何 API Key$\r$\n  · 不会把聊天内容发到任何服务器$\r$\n$\r$\n安装位置：$\r$\n  %USERPROFILE%\.kirari\extensions\${PACK_ID}$\r$\n$\r$\n重启绮莉后请在语音设置下载音色库。"
 !define MUI_FINISHPAGE_TITLE "装好了"
 !define MUI_FINISHPAGE_TEXT "重启绮莉后，语音扩展会自动加载。$\r$\n$\r$\n要彻底移除，可在「设置 → 应用」里卸载本扩展，或运行安装目录下的 uninstall.exe。"
 
@@ -59,9 +59,13 @@ Section "扩展包文件" SecMain
   ; 只装运行必需的东西；scripts/（自测与构建脚本）不随包发布
   File "${ROOT}\manifest.json"
   File "${ROOT}\package.json"
+  File "${ROOT}\voices.catalog.json"
+  SetOutPath "$INSTDIR\bin"
   File /r "${ROOT}\bin\*.*"
+  SetOutPath "$INSTDIR\node_modules"
   File /r "${ROOT}\node_modules\*.*"
 
+  SetOutPath "$INSTDIR"
   ; 卸载器 + 注册项（让用户在「设置 → 应用」里能看到它）
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
@@ -78,9 +82,9 @@ Section "扩展包文件" SecMain
 SectionEnd
 
 Section "Uninstall"
-  ; 只删自己装进来的文件；用户自己往 models/ 里补的音色也一并删掉（属于这个包）
+  ; 保留用户安装的音色库
   RMDir /r "$INSTDIR\bin"
-  RMDir /r "$INSTDIR\voices"
+  Delete "$INSTDIR\voices.catalog.json"
   RMDir /r "$INSTDIR\node_modules"
   Delete "$INSTDIR\manifest.json"
   Delete "$INSTDIR\package.json"
