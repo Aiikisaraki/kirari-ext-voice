@@ -1,7 +1,7 @@
 {
   "id": "com.akisaki.voice.aishell3",
   "name": "中文语音合成（VITS）",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "apiVersion": 1,
   "description": "本地 VITS 语音合成，音色库按需安装（AISHELL3 提供 174 个音色），完全离线，不需要任何 Key。",
   "engine": {
