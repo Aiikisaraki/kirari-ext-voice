@@ -17,6 +17,7 @@ function run(args, env = {}, input = '') {
 test('空音色库支持握手，合成自测明确失败', t => {
   const dir = tmp(t);
   fs.cpSync(path.join(root,'bin'), path.join(dir,'bin'), {recursive:true});
+  fs.cpSync(path.join(root,'lib'), path.join(dir,'lib'), {recursive:true});
   const env = {KIRARI_TEST_PACK:dir};
   const probe = run(['scripts/selftest.mjs','--runtime-only'], env);
   assert.equal(probe.status, 0, probe.stderr);

@@ -17,6 +17,8 @@ const fs = require("fs");
 const path = require("path");
 const os = require("os");
 const { spawn } = require("child_process");
+const voiceLibs = require("../lib/voices.cjs");
+const { createStreamManager } = require("../lib/streaming.cjs");
 
 const PACK_DIR = path.resolve(__dirname, "..");
 const VOICES_DIR = path.join(PACK_DIR, "voices");
@@ -180,9 +182,17 @@ function synthesize(args0) {
     return {
         dataUrl: "data:audio/wav;base64," + encodeWav(audio.samples, audio.sampleRate).toString("base64"),
         format: "wav",
+        sampleRate: audio.sampleRate,
         durationMs,
     };
 }
+
+/** 流式合成：文本片段按句切分，凑齐一句就返回一个音频块；final=true 收尾。 */
+const streamManager = createStreamManager((text, opts) => synthesize({
+    text,
+    voiceId: opts && opts.voiceId,
+    speed: opts && opts.speed,
+}));
 
 // ── JSON-RPC over stdio ────────────────────────────────────────────────────
 function send(msg) { process.stdout.write(JSON.stringify(msg) + "\n"); }
@@ -199,7 +209,7 @@ async function handleLine(line) {
     try {
         if (method === "host.hello") {
             log("握手 host=" + (params && params.hostVersion) + " api=" + (params && params.apiVersion));
-            reply(id, { ok: true, packId: "com.akisaki.voice.aishell3" });
+            reply(id, { ok: true, apiVersion: 1, packId: "com.akisaki.voice.aishell3" });
             return;
         }
         if (method === "host.ping") { reply(id, { ok: true }); return; }
@@ -210,12 +220,20 @@ async function handleLine(line) {
             return;
         }
         if (method === "capability.list") { reply(id, { capabilities: [] }); return; }
+        if (method === "settings.changed") return;
         if (method === "service.call") {
             const p = params || {};
             const args = (p.params && p.params.args) || [];
             if (p.serviceId !== "speech.tts") throw new Error("未知服务：" + p.serviceId);
             if (p.method === "listVoices") { reply(id, listVoices()); return; }
             if (p.method === "synthesize") { reply(id, synthesize(args[0])); return; }
+            if (p.method === "streamChunk") { reply(id, await streamManager.push(args[0] || {})); return; }
+            if (p.method === "cancelStream") { reply(id, streamManager.cancel(String((args[0] && args[0].streamId) || args[0] || ""))); return; }
+            if (p.method === "listLibs") { reply(id, voiceLibs.listLibs()); return; }
+            if (p.method === "downloadLib") { reply(id, await voiceLibs.downloadLib(String(args[0] || ""))); return; }
+            if (p.method === "removeLib") { reply(id, voiceLibs.removeLib(String(args[0] || ""))); return; }
+            if (p.method === "progress") { reply(id, voiceLibs.progress()); return; }
+            if (p.method === "cancelDownload") { reply(id, voiceLibs.cancelDownload(String(args[0] || ""))); return; }
             throw new Error("未知方法：" + p.method);
         }
         reply(id, null);

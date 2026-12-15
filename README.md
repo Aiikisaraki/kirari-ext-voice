@@ -19,9 +19,20 @@ Kirari 语音扩展包：中文 VITS 语音合成（AISHELL3，174 音色），�
 
 详细步骤、容器内脚本、常见问题 → [docs/INSTALL.md](docs/INSTALL.md)。
 
+## 服务接口（speech.tts）
+
+除 `listVoices` 与 `synthesize` 外，0.2.0 起支持：
+
+- `streamChunk({streamId?, text, final?, voiceId?, speed?, format?})`：流式合成。文本片段按句切分，凑齐一句即返回一块可独立播放的音频 `{streamId, chunks:[{seq,text,dataUrl,format,durationMs,sampleRate?}], complete, durationMs, buffered}`；`final:true` 时 flush 剩余文本并结束该流。`cancelStream(streamId)` 可取消未完成流。
+- 音色库管理已从宿主迁入插件：`listLibs`、`downloadLib`、`removeLib`、`progress`、`cancelDownload`。
+
+0.2.0 起清单声明 `network` 权限用于下载音色库，升级后需要在宿主扩展授权里重新确认。
+
 ## 结构
 
     bin/server.cjs          sidecar 入口（JSON-RPC over stdio，宿主 host-node 模式拉起）
+    lib/streaming.cjs       流式句子切分与状态机
+    lib/voices.cjs          音色库目录/下载/删除/进度
     scripts/install.mjs     一键安装（本机 / 容器两种模式）
     scripts/ext-install.cjs 容器内管理脚本（镜像自带，宿主机不直接用）
     scripts/selftest.mjs    端到端自测（握手 → 列音色 → 合成）

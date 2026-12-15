@@ -1,4 +1,4 @@
-﻿; Kirari 扩展包 · 中文语音合成（AISHELL3）
+; Kirari 扩展包 · 中文语音合成（AISHELL3）
 ;
 ; 这是一个**独立安装包**：它只往数据根里放一个扩展包目录，不碰桌宠本体。
 ; 目标是让「装扩展」和「装桌宠」完全解耦：卸载扩展不会影响桌宠，反之亦然。
@@ -62,6 +62,8 @@ Section "扩展包文件" SecMain
   File "${ROOT}\voices.catalog.json"
   SetOutPath "$INSTDIR\bin"
   File /r "${ROOT}\bin\*.*"
+  SetOutPath "$INSTDIR\lib"
+  File /r "${ROOT}\lib\*.*"
   SetOutPath "$INSTDIR\node_modules"
   File /r "${ROOT}\node_modules\*.*"
 
@@ -84,6 +86,7 @@ SectionEnd
 Section "Uninstall"
   ; 保留用户安装的音色库
   RMDir /r "$INSTDIR\bin"
+  RMDir /r "$INSTDIR\lib"
   Delete "$INSTDIR\voices.catalog.json"
   RMDir /r "$INSTDIR\node_modules"
   Delete "$INSTDIR\manifest.json"

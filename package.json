@@ -1,6 +1,6 @@
 {
   "name": "kirari-voice-pack-aishell3",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "description": "Kirari 扩展包：中文 VITS 语音合成（AISHELL3，174 个音色，音色库另装，完全离线）",
   "main": "bin/server.cjs",

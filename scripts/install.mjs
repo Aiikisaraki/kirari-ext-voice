@@ -94,7 +94,7 @@ function prepareNodeModules(targetPlatform, forContainer) {
 function buildArchive() {
   const out = path.join(os.tmpdir(), "kirari-voice-pack-" + Date.now() + ".tar.gz");
   log("打包 -> " + out);
-  const r = spawnSync("tar", ["-czf", out, "manifest.json", "package.json", "voices.catalog.json", "bin", "node_modules"],
+  const r = spawnSync("tar", ["-czf", out, "manifest.json", "package.json", "voices.catalog.json", "bin", "lib", "node_modules"],
     { cwd: ROOT, stdio: "inherit", shell: true });
   if (r.status !== 0) die("打包失败");
   return out;
@@ -111,7 +111,7 @@ async function installLocal(extensionsRoot) {
   }
   fs.mkdirSync(dest, { recursive: true });
   log("落位…");
-  for (const item of ["manifest.json", "package.json", "voices.catalog.json", "bin", "node_modules"]) {
+  for (const item of ["manifest.json", "package.json", "voices.catalog.json", "bin", "lib", "node_modules"]) {
     fs.cpSync(path.join(ROOT, item), path.join(dest, item), { recursive: true });
   }
   log("已安装到 " + dest);
