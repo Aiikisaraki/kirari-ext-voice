@@ -19,7 +19,7 @@
       "title": "语音合成"
     }
   ],
-  "permissions": [],
+  "permissions": ["filesystem:models"],
   "resources": {
     "minRamMb": 512,
     "gpuRecommended": false
