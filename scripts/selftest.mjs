@@ -66,6 +66,8 @@ async function check() {
     await call("host.hello", { apiVersion: 1, hostName: "kirari-desktop", hostVersion: "selftest" });
     console.log("1) 握手 OK");
 
+    const state = await call("service.call", { serviceId: "speech.stt", method: "status", params: { args: [] } });
+    console.log("语音识别", state.mode, state.ready ? "已配置" : state.reason);
     const voices = await call("service.call", { serviceId: "speech.tts", method: "listVoices", params: { args: [] } });
     console.log("2) 音色 " + voices.voices.length + " 个：");
     for (const v of voices.voices.slice(0, 8)) console.log("   - " + v.id + " | " + v.label + " | " + (v.language || "?"));
@@ -92,6 +94,24 @@ async function check() {
     console.log("   音频：" + bytes.length + " 字节（WAV 头：" + bytes.toString("ascii", 0, 4) + "/" + bytes.toString("ascii", 8, 12) + "）");
     console.log("   耗时：" + (Date.now() - t0) + "ms");
 
+    const silk = await call("service.call", {
+        serviceId: "speech.tts", method: "synthesize",
+        params: { args: [{ text: TEXT, voiceId: zh.id, format: "silk" }] },
+    });
+    if (silk.format !== "silk" || !silk.dataUrl.startsWith("data:audio/silk;base64,")) throw Error("未返回 SILK");
+    const { decode } = await import("silk-wasm");
+    const pcm = await decode(Buffer.from(silk.dataUrl.split(",")[1], "base64"), 24000);
+    if (!pcm.data.length || !pcm.data.some(b => b !== 0) || !(pcm.duration > 0)) throw Error("SILK 解码失败");
+    console.log("SILK 编解码 OK", pcm.duration, "ms");
+    if (state.ready && state.mode === "local") {
+        for (const sample of [audio, silk]) {
+            const result = await call("service.call", {
+                serviceId: "speech.stt", method: "transcribe", params: { args: [{ dataUrl: sample.dataUrl }] },
+            });
+            if (!result.text?.trim()) throw Error("本地识别返回空文本");
+            console.log(sample.format, "本地回听", result.text);
+        }
+    }
     // 落盘一份给耳朵验收
 
     const out = process.env.KIRARI_TEST_WAV || path.join(HERE, "..", "selftest.wav");

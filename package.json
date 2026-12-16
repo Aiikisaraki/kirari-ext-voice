@@ -2,16 +2,19 @@
   "name": "kirari-voice-pack-aishell3",
   "version": "0.2.0",
   "private": true,
-  "description": "Kirari 扩展包：中文 VITS 语音合成（AISHELL3，174 个音色，音色库另装，完全离线）",
+  "description": "Kirari 双向语音扩展，本地 VITS、SenseVoice 与可选在线语音服务",
   "main": "bin/server.cjs",
   "scripts": {
     "test": "node --test",
+    "install:stt": "node lib/install-stt.cjs",
     "selftest": "node scripts/selftest.mjs",
     "build:installer": "node scripts/build-installer.mjs",
     "ext:install": "node scripts/install.mjs",
     "ext:install:docker": "node scripts/install.mjs --docker"
   },
   "dependencies": {
-    "sherpa-onnx-node": "^1.12.27"
+    "@ffmpeg-installer/ffmpeg": "1.1.0",
+    "sherpa-onnx-node": "^1.12.27",
+    "silk-wasm": "3.7.1"
   }
 }

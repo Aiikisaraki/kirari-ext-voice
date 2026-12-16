@@ -52,6 +52,12 @@ const required = [
     "manifest.json",
     "package.json",
     "bin/server.cjs",
+    "lib/silk.cjs",
+    "lib/audio.cjs",
+    "lib/speech.cjs",
+    "lib/prosody.cjs",
+    "node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe",
+    path.join("node_modules", "silk-wasm", "lib", "index.cjs"),
     path.join("node_modules", "sherpa-onnx-node"),
 ];
 for (const rel of required) {

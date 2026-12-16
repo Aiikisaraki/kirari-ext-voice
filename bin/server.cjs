@@ -1,6 +1,6 @@
 "use strict";
 
-// Kirari 扩展包 · 中文语音合成（VITS，多音色库）
+// Kirari 扩展包 · 双向语音（VITS、SenseVoice、在线服务）
 //
 // 契约见 ../docs/extensions/README.md；音色库管理见 voices-design.md。
 //
@@ -103,29 +103,9 @@ function getEngine(lib) {
     return tts;
 }
 
-function encodeWav(samples, sampleRate) {
-    const n = samples.length;
-    const buf = Buffer.alloc(44 + n * 2);
-    buf.write("RIFF", 0, "ascii");
-    buf.writeUInt32LE(36 + n * 2, 4);
-    buf.write("WAVE", 8, "ascii");
-    buf.write("fmt ", 12, "ascii");
-    buf.writeUInt32LE(16, 16);
-    buf.writeUInt16LE(1, 20);
-    buf.writeUInt16LE(1, 22);
-    buf.writeUInt32LE(sampleRate, 24);
-    buf.writeUInt32LE(sampleRate * 2, 28);
-    buf.writeUInt16LE(2, 32);
-    buf.writeUInt16LE(16, 34);
-    buf.write("data", 36, "ascii");
-    buf.writeUInt32LE(n * 2, 40);
-    for (let i = 0; i < n; i++) {
-        let v = samples[i];
-        if (v > 1) v = 1; else if (v < -1) v = -1;
-        buf.writeInt16LE(Math.round(v * 32767), 44 + i * 2);
-    }
-    return buf;
-}
+const { encodeWav } = require("../lib/audio.cjs");
+const speech = require("../lib/speech.cjs");
+
 
 /** voiceId -> { lib, sid }。支持 "<lib>:sid:N" / "sid:N"（省略 lib = 第一个库）。 */
 function resolveVoice(voiceId, libs) {
@@ -147,6 +127,7 @@ function resolveVoice(voiceId, libs) {
 }
 
 function listVoices() {
+    if (speech.onlineTts()) return { voices: [{ id: "online", label: "在线合成（扩展设置）" }], libs: [] };
     const libs = scanLibs();
     const voices = [];
     const libInfos = [];
@@ -171,14 +152,16 @@ function synthesize(args0) {
     const MAX_CHARS = 600;
     const clipped = text.length > MAX_CHARS ? text.slice(0, MAX_CHARS) : text;
 
+    if (speech.onlineTts()) return speech.synthesize(clipped, req.format, req.speed);
     const libs = scanLibs();
-    const { lib, sid } = resolveVoice(req.voiceId, libs);
+    const { lib, sid } = resolveVoice(req.voiceId || speech.defaultVoice(), libs);
     const engine = getEngine(lib);
     const speed = Number(req.speed) > 0 ? Number(req.speed) : 1;
     const t0 = Date.now();
     const audio = engine.generate({ text: clipped, sid, speed });
     const durationMs = Math.round((audio.samples.length / audio.sampleRate) * 1000);
     log("合成 lib=" + lib.id + " sid=" + sid + " 时长=" + durationMs + "ms 耗时=" + (Date.now() - t0) + "ms");
+    if (req.format === "silk") return require("../lib/silk.cjs").encodeSilk(audio.samples, audio.sampleRate);
     return {
         dataUrl: "data:audio/wav;base64," + encodeWav(audio.samples, audio.sampleRate).toString("base64"),
         format: "wav",
@@ -208,6 +191,7 @@ async function handleLine(line) {
     const { id, method, params } = msg || {};
     try {
         if (method === "host.hello") {
+            speech.configure(params?.settings?.["voice.options"]);
             log("握手 host=" + (params && params.hostVersion) + " api=" + (params && params.apiVersion));
             reply(id, { ok: true, apiVersion: 1, packId: "com.akisaki.voice.aishell3" });
             return;
@@ -220,13 +204,21 @@ async function handleLine(line) {
             return;
         }
         if (method === "capability.list") { reply(id, { capabilities: [] }); return; }
-        if (method === "settings.changed") return;
+        if (method === "settings.changed") {
+            if (params?.settingsId === "voice.options") speech.configure(params.values);
+            return;
+        }
         if (method === "service.call") {
             const p = params || {};
             const args = (p.params && p.params.args) || [];
+            if (p.serviceId === "speech.stt") {
+                if (p.method === "status") { reply(id, speech.status()); return; }
+                if (p.method === "transcribe") { reply(id, await speech.transcribe(args[0])); return; }
+                throw Error("未知语音识别方法");
+            }
             if (p.serviceId !== "speech.tts") throw new Error("未知服务：" + p.serviceId);
             if (p.method === "listVoices") { reply(id, listVoices()); return; }
-            if (p.method === "synthesize") { reply(id, synthesize(args[0])); return; }
+            if (p.method === "synthesize") { reply(id, await synthesize(args[0])); return; }
             if (p.method === "streamChunk") { reply(id, await streamManager.push(args[0] || {})); return; }
             if (p.method === "cancelStream") { reply(id, streamManager.cancel(String((args[0] && args[0].streamId) || args[0] || ""))); return; }
             if (p.method === "listLibs") { reply(id, voiceLibs.listLibs()); return; }

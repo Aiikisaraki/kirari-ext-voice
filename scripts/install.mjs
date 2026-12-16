@@ -66,7 +66,7 @@ function platformDir(platform, arch) {
 function nodeModulesMatches(targetPlatform) {
   const dir = path.join(ROOT, "node_modules");
   if (!fs.existsSync(dir)) return false;
-  return ["sherpa-onnx-node", platformDir(targetPlatform, process.arch)]
+  return ["@ffmpeg-installer/ffmpeg", "@ffmpeg-installer/" + targetPlatform + "-" + process.arch, "silk-wasm", "sherpa-onnx-node", platformDir(targetPlatform, process.arch)]
     .every(name => fs.existsSync(path.join(dir, name, "package.json")));
 }
 
@@ -81,7 +81,7 @@ function prepareNodeModules(targetPlatform, forContainer) {
     log("容器模式：按 linux/x64 目标重装依赖…");
     fs.rmSync(nm, { recursive: true, force: true });
     const r = spawnSync("npm", ["install", "--omit=dev", "--no-audit", "--no-fund",
-      "--target_platform=linux", "--target_arch=x64"], { cwd: ROOT, stdio: "inherit", shell: true });
+      "--os=linux", "--cpu=x64", "--target_platform=linux", "--target_arch=x64"], { cwd: ROOT, stdio: "inherit", shell: true });
     if (r.status !== 0) die("npm install（Linux 目标）失败");
     return;
   }
