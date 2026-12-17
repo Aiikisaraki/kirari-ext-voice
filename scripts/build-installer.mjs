@@ -70,7 +70,7 @@ for (const rel of required) {
 const script = path.join(ROOT, "installer", "installer.nsi");
 fs.mkdirSync(path.join(ROOT, "release"), { recursive: true });
 
-const res = spawnSync(makensis, ["/DAPP_VERSION=" + version, script], {
+const res = spawnSync(makensis, ["/INPUTCHARSET", "UTF8", "/DAPP_VERSION=" + version, script], {
     cwd: ROOT,
     stdio: "inherit",
 });

@@ -193,7 +193,7 @@ async function handleLine(line) {
         if (method === "host.hello") {
             speech.configure(params?.settings?.["voice.options"]);
             log("握手 host=" + (params && params.hostVersion) + " api=" + (params && params.apiVersion));
-            reply(id, { ok: true, apiVersion: 1, packId: "com.akisaki.voice.aishell3" });
+            reply(id, { ok: true, apiVersion: 1, packId: "com.akisaki.voice.aishell3", heartbeat: true, serviceChecks: ["speech.tts", "speech.stt"] });
             return;
         }
         if (method === "host.ping") { reply(id, { ok: true }); return; }
@@ -211,6 +211,11 @@ async function handleLine(line) {
         if (method === "service.call") {
             const p = params || {};
             const args = (p.params && p.params.args) || [];
+            if (p.method === "health" && ["speech.stt", "speech.tts"].includes(p.serviceId)) {
+                const status = speech.health(p.serviceId, () => scanLibs().some(lib => !failedLibs.has(lib.id)));
+                reply(id, { serviceId: p.serviceId, status });
+                return;
+            }
             if (p.serviceId === "speech.stt") {
                 if (p.method === "status") { reply(id, speech.status()); return; }
                 if (p.method === "transcribe") { reply(id, await speech.transcribe(args[0])); return; }

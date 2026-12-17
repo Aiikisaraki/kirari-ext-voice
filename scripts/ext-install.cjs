@@ -25,29 +25,12 @@ const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
-const PACK_ROOT = process.env.PET_API_DATA_DIR || "/data";
+const PACK_ROOT = process.env.KIRARI_HOME || process.env.PET_API_DATA_DIR || "/data";
 const EXT_ROOT = path.join(PACK_ROOT, "extensions");
 const API = 1;
 
 function log(...a) { console.log("[ext-install]", ...a); }
 function die(msg) { console.error("[ext-install] X", msg); process.exit(1); }
-
-/** manifest 校验：与两端宿主同一套规则（JS 精简版）。非法即拒绝。 */
-function parseManifest(raw) {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("manifest 必须是 JSON 对象");
-  const id = String(raw.id || "");
-  if (!/^[a-z0-9][a-z0-9._-]{2,63}$/.test(id)) throw new Error("id 不合法: " + id);
-  if (!/^\d+\.\d+\.\d+/.test(String(raw.version || ""))) throw new Error("版本号不是 semver");
-  const apiVersion = Number(raw.apiVersion);
-  if (!Number.isFinite(apiVersion) || apiVersion > API) throw new Error("apiVersion 不支持: " + raw.apiVersion);
-  const engine = raw.engine || {};
-  if (engine.runtime !== "sidecar") throw new Error("runtime 必须是 sidecar");
-  if (engine.protocol !== "jsonrpc-stdio@1") throw new Error("protocol 必须是 jsonrpc-stdio@1");
-  const command = String(engine.command || "");
-  if (!command || path.isAbsolute(command) || command.includes("..")) throw new Error("engine.command 非法");
-  if (!Array.isArray(raw.contributions) || !raw.contributions.length) throw new Error("缺少 contributions");
-  return raw;
-}
 
 function cmdList() {
   if (!fs.existsSync(EXT_ROOT)) { log("扩展目录为空:", EXT_ROOT); return; }
@@ -94,55 +77,14 @@ function cmdStatus(packId) {
   }
 }
 
-/** 解压 tar.gz 到临时目录并校验包结构，通过后原子改名为正式目录。 */
+/** 老版命令入口沿用 Core 的升级与回滚校验，避免直接删除用户数据。 */
 function cmdInstall(archivePath) {
-  if (!fs.existsSync(archivePath)) die("找不到包: " + archivePath);
-  const tmp = EXT_ROOT + "/.tmp-install-" + Date.now();
-  fs.mkdirSync(tmp, { recursive: true });
-  try {
-    log("解压…");
-    const r = spawnSync("tar", ["-xzf", archivePath, "-C", tmp], { stdio: "inherit" });
-    if (r.status !== 0) die("解压失败（exit " + r.status + "）");
-
-    // 包内可能带一层目录（打包方式不同），归一化到含 manifest.json 的那层
-    let root = tmp;
-    if (!fs.existsSync(path.join(root, "manifest.json"))) {
-      const subs = fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory());
-      const hit = subs.find((s) => fs.existsSync(path.join(root, s.name, "manifest.json")));
-      if (!hit) die("包里找不到 manifest.json —— 不是合法的扩展包");
-      root = path.join(root, hit.name);
-    }
-
-    // 校验
-    let manifest;
-    try {
-      manifest = parseManifest(JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf-8")));
-    } catch (e) {
-      die("manifest 校验失败: " + e.message);
-    }
-    if (!fs.existsSync(path.join(root, "bin", "server.cjs"))) {
-      die("包里缺 bin/server.cjs（sidecar 入口）");
-    }
-    if (!fs.existsSync(path.join(root, "node_modules"))) {
-      console.error("[ext-install] ⚠ 包里没有 node_modules —— 装上后大概率跑不起来。");
-      console.error("[ext-install]   请确认打包时包含了 npm install --omit=dev 的产物。");
-      process.exitCode = 2;
-    }
-
-    // 原子落位
-    const dest = path.join(EXT_ROOT, manifest.id);
-    if (fs.existsSync(dest)) {
-      log("覆盖已存在的包:", manifest.id);
-      fs.rmSync(dest, { recursive: true, force: true });
-    }
-    fs.renameSync(root, dest);
-    fs.rmSync(tmp, { recursive: true, force: true });
-    log("已安装:", manifest.id + "@v" + manifest.version);
-    log("重启服务后生效:  docker restart $(hostname)   （或在宿主机 docker restart pet-api）");
-  } catch (e) {
-    fs.rmSync(tmp, { recursive: true, force: true });
-    die(e.message);
-  }
+  const installer = [path.join(__dirname,"../../kirari-core/scripts/ext-install.cjs"), "/app/scripts/ext-install.cjs"]
+    .find(file => fs.existsSync(file) && fs.realpathSync(file) !== fs.realpathSync(__filename));
+  if (!installer) die("需要带有 scripts/ext-install.cjs 的新版 Core 才能升级");
+  const result = spawnSync(process.execPath,[installer,"install",archivePath],
+    {stdio:"inherit",env:{...process.env,KIRARI_HOME:PACK_ROOT}});
+  if (result.status !== 0) die("安装失败");
 }
 
 function cmdRemove(packId) {
